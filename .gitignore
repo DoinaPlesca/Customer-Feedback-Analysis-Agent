@@ -1,2 +1,11 @@
 .cache
 __pycache__
+.venv/
+.venv_exec/
+__pycache__/
+*.pyc
+*.pyo
+.env
+.DS_Store
+.venv/
+.venv_exec/

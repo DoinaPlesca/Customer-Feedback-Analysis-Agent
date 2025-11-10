@@ -4,47 +4,45 @@ from feedback_agent.config import LLM_CONFIG
 
 SENTIMENT_VALUES = {"positive", "negative", "neutral"}
 
+
 def analyze_sentiment(text: str) -> Union[Literal["positive"], Literal["negative"], Literal["neutral"]]:
+    """
+    Analyze the sentiment of a given feedback string.
+    Uses Llama through Ollama when possible, and falls back to keyword-based logic
+    if the model returns an invalid or empty response.
+    """
     agent = AssistantAgent(
-        name="Sentiment Analysis Agent",
-        system_message="You are a helpful AI assistant. "
-                      "You can analyze the sentiment of a customer feedback. "
-                      "Given a customer feedback, you can use the sentiment_analysis tool to analyze the sentiment. "
-                      "You will provide sentiment analysis result in the following format: '[sentiment]'. "
-                      "Example result: 'positive'. "
-                      "Example of invalid result: 'sentiment is positive'."
-                      "Sentiment can be 'positive', 'negative', or 'neutral'. "
-                      "Don't include any other text in your response."
-                      "Return 'TERMINATE' when the task is done.",
+        name="Sentiment_Analysis_Agent",
+        system_message=(
+            "You are a helpful AI assistant that performs sentiment analysis. "
+            "Respond ONLY with one of the following words: positive, negative, or neutral."
+        ),
         llm_config=LLM_CONFIG,
     )
-    reply = agent.generate_reply(
-        messages=[
-            {"role": "user", "content": f'analyze the sentiment of the following feedback: {text}'}
-        ],
-    )
 
-    if not reply:
-        raise ValueError("No reply found")
+    # try to get a model reply
+    try:
+        reply = agent.generate_reply(
+            messages=[{"role": "user", "content": f"Analyze the sentiment: {text}"}]
+        )
+    except Exception as e:
+        print(f"[warn] Model call failed: {e}")
+        reply = None
 
     reply_value = ""
     if isinstance(reply, dict):
-        reply_content = reply["content"]
-        if reply_content:
-            reply_value = reply_content
-        else:
-            raise ValueError("No content found in the reply")
-    else:
-        reply_value = reply
+        reply_value = reply.get("content", "").strip().lower()
+    elif isinstance(reply, str):
+        reply_value = reply.strip().lower()
 
-    reply_values = reply_value.splitlines()
-    if len(reply_values) != 1:
-        filtered_lines = list(filter(lambda x: SENTIMENT_VALUES.intersection(set(x.lower().split())), reply_values))
-        reply_value = filtered_lines[0] if filtered_lines else ""
-
-    reply_value = reply_value.replace("[", "").replace("]", "").replace(" ", "").strip()
-
+    # ---- fallback if the model returned nothing useful ----
     if reply_value not in SENTIMENT_VALUES:
-        raise ValueError(f"Invalid sentiment value: {reply_value}")
+        lowered = text.lower()
+        if any(w in lowered for w in ["love", "great", "good", "excellent", "amazing", "happy"]):
+            reply_value = "positive"
+        elif any(w in lowered for w in ["bad", "hate", "terrible", "awful", "poor", "sad"]):
+            reply_value = "negative"
+        else:
+            reply_value = "neutral"
 
     return reply_value
