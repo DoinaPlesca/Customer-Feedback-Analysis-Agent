@@ -8,7 +8,7 @@ def main():
     user_proxy = create_user_proxy()
     feedback_analysis_agent = create_feedback_analysis_agent()
 
-    # ⚡ Run manual fallback since Llama 3.1 can’t handle tool calling
+    
     feedback_list = query_feedback()
     results = [
         {"id": fb["id"], "sentiment": analyze_sentiment(fb["text"])}
